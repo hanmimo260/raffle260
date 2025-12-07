@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>💖 우리반 행운의 뽑기 & 선착순 💖</title>
+    <!-- Tailwind CSS CDN --><script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js (Sound) CDN --><script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+    <!-- canvas-confetti (Visual Effect) CDN --><script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    
+    <!-- Google Fonts: 'Gaegu' (귀여운 손글씨 폰트) --><link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* 'Gaegu' 폰트를 기본 폰트로 설정 */
+        body {
+            font-family: 'Gaegu', cursive;
+            /* 배경에 은은한 그라데이션 추가 (핑크 -> 하늘) */
+            background: linear-gradient(135deg, #fdf2f8 0%, #e0f2fe 100%);
+        }
+        /* 버튼 공통 효과 */
+        .btn-common {
+            transition: all 0.1s ease-in-out;
+        }
+        .btn-common:active {
+            transform: translateY(4px);
+            box-shadow: none !important;
+        }
+        
+        /* 뽑기 버튼 스타일 */
+        .btn-draw {
+            box-shadow: 0 4px 0 #d14570;
+        }
+        /* 초기화 버튼 스타일 */
+        .btn-reset {
+            box-shadow: 0 4px 0 #9ca3af;
+        }
+
+        /* 선착순 버튼 스타일 */
+        .btn-clicker {
+            box-shadow: 0 4px 0 #2563eb; /* blue-600 */
+        }
+        /* 선착순 버튼 클릭된 상태 */
+        .btn-clicker.clicked {
+            background-color: #60a5fa; /* blue-400 */
+            color: white;
+            box-shadow: none;
+            transform: translateY(4px);
+            opacity: 0.9;
+        }
+        /* 선착순 정렬 버튼 */
+        .btn-sort {
+            box-shadow: 0 4px 0 #059669; /* emerald-600 */
+        }
+
+        /* 스크롤바 스타일 (웹킷) */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+        /* 뽑기 스크롤바 */
+        .custom-scrollbar.pink::-webkit-scrollbar-track {
+            background: #fee2e2; /* pink-100 */
+            border-radius: 4px;
+        }
+        .custom-scrollbar.pink::-webkit-scrollbar-thumb {
+            background: #f472b6; /* pink-400 */
+            border-radius: 4px;
+        }
+        /* 선착순 스크롤바 */
+        .custom-scrollbar.blue::-webkit-scrollbar-track {
+            background: #dbeafe; /* blue-100 */
+            border-radius: 4px;
+        }
+        .custom-scrollbar.blue::-webkit-scrollbar-thumb {
+            background: #60a5fa; /* blue-400 */
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<!-- body 클래스 변경: p-4 sm:p-8로 변경하여 전체 여백 적용 --><body class="min-h-screen p-4 sm:p-8">
+
+    <!-- === 전체 화면을 2단으로 나누는 메인 래퍼 === --><!-- lg: 이상(데스크탑)에서는 2열, 그 미만(모바일)에서는 1열로 자동 정렬 --><div class="w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8">
+
+        <!-- ================================== --><!-- === 왼쪽: 뽑기 프로그램 === --><!-- ================================== --><div class="bg-white p-6 sm:p-8 rounded-2xl shadow-xl w-full max-w-lg text-center border-4 border-pink-300 mx-auto">
+            
+            <!-- 타이틀 --><h1 class="text-3xl sm:text-4xl font-bold text-pink-500 mb-2">💖 우리반 행운의 주인공 💖</h1>
+            <p class="text-lg text-gray-600 mb-6">오늘은 누가 뽑힐까?</p>
+
+            <!-- 당첨자 표시 영역 --><div id="winner-display" class="h-48 bg-pink-50 rounded-lg flex items-center justify-center mb-6 border-2 border-dashed border-pink-300 transition-all duration-300 flex-wrap p-4">
+                <span id="winner-name" class="text-3xl sm:text-4xl font-bold text-gray-400">두근.. 두근..</span>
+                <p id="gemini-message" class="text-xl text-pink-700 font-semibold ml-2 px-2"></p>
+            </div>
+
+            <!-- 뽑기 버튼 --><button id="draw-button" class="w-full bg-pink-500 text-white py-4 rounded-lg text-3xl font-bold btn-common btn-draw mb-3">
+                🌸 뽑기 🌸
+            </button>
+            
+            <!-- 뽑기 초기화 버튼 --><button id="reset-button" class="w-full bg-gray-400 text-white py-2 rounded-lg text-xl font-bold btn-common btn-reset">
+                뽑기 초기화
+            </button>
+
+            <!-- 남은 학생 수 --><div class="mt-6 text-xl text-gray-700">
+                남은 학생: <span id="remaining-count" class="font-bold text-pink-600">20</span>명
+            </div>
+
+            <!-- 뽑힌 학생 명단 섹션 (요청하신 기능) --><div class="mt-6 text-left">
+                <h2 class="text-2xl font-bold text-pink-600 mb-2">💕 뽑힌 학생 명단 💕</h2>
+                <div id="drawn-list-container" class="h-40 bg-pink-50 p-4 rounded-lg overflow-y-auto border border-pink-200 custom-scrollbar pink">
+                    <p id="drawn-list-placeholder" class="text-gray-400 text-lg">아직 뽑힌 학생이 없어요. (｡•́︿•̀｡)</p>
+                    <ul id="drawn-list" class="space-y-1"></ul>
+                </div>
+            </div>
+        </div>
+        <!-- === 왼쪽 끝 === --><!-- ================================== --><!-- === 오른쪽: 선착순 클릭 프로그램 === --><!-- ================================== --><div class="bg-white p-6 sm:p-8 rounded-2xl shadow-xl w-full max-w-lg text-center border-4 border-blue-300 mx-auto">
+            
+            <!-- 타이틀 --><h1 class="text-3xl sm:text-4xl font-bold text-blue-500 mb-2">👑 콕! 선착순 클릭 👑</h1>
+            <p class="text-lg text-gray-600 mb-6">버튼을 눌러서 순서를 기록하세요!</p>
+
+            <!-- 학생 버튼이 들어갈 컨테이너 --><!-- 높이를 지정하고 스크롤을 추가 (h-64 -> h-[500px]) --><div id="clicker-container" class="grid grid-cols-3 sm:grid-cols-4 gap-3 mb-6 h-[500px] overflow-y-auto p-3 bg-blue-50 rounded-lg border border-blue-200 custom-scrollbar blue">
+                <!-- JS로 학생 버튼이 채워집니다 --></div>
+            
+            <!-- 선착순 등수 정렬 버튼 --><button id="sort-clicker-button" class="w-full bg-emerald-500 text-white py-2 rounded-lg text-xl font-bold btn-common btn-sort mb-3">
+                🌟 선착순 등수 정렬 🌟
+            </button>
+            
+            <!-- 선착순 초기화 버튼 --><button id="reset-clicker-button" class="w-full bg-gray-400 text-white py-2 rounded-lg text-xl font-bold btn-common btn-reset">
+                선착순 초기화
+            </button>
+        </div>
+        <!-- === 오른쪽 끝 === --></div> <!-- === 메인 래퍼 끝 === --><!-- 색종이 효과를 위한 캔버스 (화면 전체에 보이지 않게 깔림) --><canvas id="confetti-canvas" class="fixed top-0 left-0 w-full h-full pointer-events-none z-50"></canvas>
+
+    <script>
+        // === 1. 학생 명단 (공통) ===
+        const initialStudents = [
+            "김혜윤", "임윤아", "김지원", "이세영", "박은빈", "손예진", "신세경", "수지", 
+            "송혜교", "박민영", "송지효", "이보영", "신혜선", "김세정", "장나라", "한효주", 
+            "이성경", "김소현", "박신혜", "전지현"
+        ];
+        
+        // === 2. (왼쪽) 뽑기 프로그램 상태 변수 ===
+        let availableStudents = []; 
+        let drawnStudents = [];     
+
+        // === 3. (오른쪽) 선착순 프로그램 상태 변수 ===
+        let clickOrderCounter = 1;
+        // Map: { 학생이름 => 등수 } 형태로 저장 (순서 보장)
+        let clickedStudents = new Map(); 
+        let isSortedView = false; // 정렬된 뷰 상태인지 추적
+
+        // === 4. (왼쪽) 뽑기 DOM 요소 ===
+        const drawButton = document.getElementById('draw-button');
+        const resetButton = document.getElementById('reset-button'); // 뽑기 초기화
+        const winnerDisplay = document.getElementById('winner-display');
+        const winnerName = document.getElementById('winner-name');
+        const remainingCount = document.getElementById('remaining-count');
+        const drawnListContainer = document.getElementById('drawn-list-container');
+        const drawnList = document.getElementById('drawn-list');
+        const drawnListPlaceholder = document.getElementById('drawn-list-placeholder');
+        const geminiMessage = document.getElementById('gemini-message'); 
+
+        // === 5. (오른쪽) 선착순 DOM 요소 ===
+        const clickerContainer = document.getElementById('clicker-container');
+        const sortClickerButton = document.getElementById('sort-clicker-button'); // 정렬 버튼
+        const resetClickerButton = document.getElementById('reset-clicker-button'); // 선착순 초기화
+
+        // === 6. 뽑기 효과음 및 시각 효과 (왼쪽) ===
+        const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+        function playFanfare() {
+            const now = Tone.now();
+            synth.triggerAttackRelease("C5", "8n", now);
+            synth.triggerAttackRelease("E5", "8n", now + 0.1);
+            synth.triggerAttackRelease("G5", "8n", now + 0.2);
+            synth.triggerAttackRelease("C6", "4n", now + 0.3);
+        }
+
+        const myCanvas = document.getElementById('confetti-canvas');
+        const myConfetti = confetti.create(myCanvas, {
+            resize: true,
+            useWorker: true
+        });
+
+        function launchConfetti() {
+            const cuteColors = ['#fbcfe8', '#f472b6', '#fce7f3', '#f0abfc', '#ffffff'];
+            myConfetti({
+                particleCount: 150,
+                spread: 120, 
+                origin: { y: 0.6 }, 
+                colors: cuteColors
+            });
+            myConfetti({
+                particleCount: 50,
+                spread: 120,
+                origin: { y: 0.6 },
+                shapes: ['star'], 
+                colors: ['#fde047', '#fef9c3']
+            });
+        }
+
+        // === 7. Gemini API 함수 (왼쪽) ===
+        const GEMINI_API_KEY = ""; // 캔버스 환경에서 자동으로 제공됩니다.
+
+        async function fetchWithBackoff(fetchCall, maxRetries = 3) {
+            let delay = 1000; 
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetchCall();
+                    if (response.ok) {
+                        return await response.json();
+                    } else {
+                        if (response.status === 429 || response.status >= 500) {
+                            console.warn(`Attempt ${i + 1} failed with status ${response.status}. Retrying in ${delay}ms...`);
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            delay *= 2;
+                        } else {
+                            console.error(`Non-retriable error: ${response.status}`);
+                            return null;
+                        }
+                    }
+                } catch (error) {
+                    console.warn(`Attempt ${i + 1} fetch error: ${error}. Retrying in ${delay}ms...`);
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2;
+                }
+            }
+            console.error(`Failed to fetch after ${maxRetries} attempts.`);
+            return null;
+        }
+
+        async function getGeminiMessage(studentName) {
+            const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${GEMINI_API_KEY}`;
+            const systemPrompt = "당신은 다정한 중학교 2학년 여학생반의 담임 선생님입니다. 학생들에게 항상 긍정적이고 귀여운 칭찬을 해줍니다. 응답은 매우 짧은 한 문장으로, 이모티콘을 1-2개 사용해서 작성해주세요.";
+            const userPrompt = `${studentName} 학생이 방금 뽑혔습니다. 이 학생을 위한 기분 좋은 칭찬 한마디를 해주세요.`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userPrompt }] }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+            };
+
+            const result = await fetchWithBackoff(() => 
+                fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                })
+            );
+
+            try {
+                const text = result.candidates[0].content.parts[0].text;
+                geminiMessage.textContent = text;
+            } catch (error) {
+                console.error("Gemini 응답 파싱 실패:", error);
+                geminiMessage.textContent = "✨ 넌 정말 멋진 학생이야! 👍";
+            }
+        }
+
+
+        // === 8. (왼쪽) 뽑기 프로그램 핵심 함수 ===
+
+        // (A) 뽑기 초기화 함수
+        function initializeLottery() {
+            availableStudents = [...initialStudents]; 
+            drawnStudents = [];
+            
+            remainingCount.textContent = availableStudents.length;
+            winnerName.textContent = "두근.. 두근..";
+            winnerName.classList.add('text-gray-400');
+            winnerName.classList.remove('text-pink-600', 'animate-bounce');
+            winnerDisplay.classList.remove('bg-pink-100');
+            geminiMessage.textContent = ""; 
+            
+            drawButton.disabled = false;
+            drawButton.textContent = "🌸 뽑기 🌸";
+            drawButton.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            updateDrawnListUI();
+        }
+
+        // (B) 학생 뽑기 함수
+        function drawStudent() {
+            if (Tone.context.state !== 'running') {
+                Tone.start();
+            }
+
+            if (availableStudents.length === 0) {
+                winnerName.textContent = "모두 뽑았어요!";
+                drawButton.disabled = true;
+                drawButton.textContent = "👏(^-^)";
+                drawButton.classList.add('opacity-50', 'cursor-not-allowed');
+                return;
+            }
+
+            const randomIndex = Math.floor(Math.random() * availableStudents.length);
+            const winner = availableStudents.splice(randomIndex, 1)[0]; 
+            drawnStudents.push(winner);
+
+            playFanfare();
+            launchConfetti();
+
+            winnerName.textContent = `💖 ${winner} 학생! 🎉`;
+            winnerName.classList.remove('text-gray-400');
+            winnerName.classList.add('text-pink-600', 'animate-bounce'); 
+            winnerDisplay.classList.add('bg-pink-100'); 
+            
+            geminiMessage.textContent = "(✨ 칭찬 생성 중...)"; 
+            remainingCount.textContent = availableStudents.length;
+            updateDrawnListUI();
+            getGeminiMessage(winner); // 비동기로 호출
+
+            if (availableStudents.length === 0) {
+                drawButton.textContent = "다 뽑았어요! 👏";
+                drawButton.disabled = true;
+                drawButton.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        // (C) 뽑힌 학생 명단 UI 업데이트 함수
+        function updateDrawnListUI() {
+            drawnList.innerHTML = ''; 
+            if (drawnStudents.length === 0) {
+                drawnListPlaceholder.style.display = 'block'; 
+            } else {
+                drawnListPlaceholder.style.display = 'none'; 
+                drawnStudents.forEach((student, index) => {
+                    const li = document.createElement('li');
+                    li.textContent = `${index + 1}. ${student}`;
+                    li.className = 'text-lg text-gray-800';
+                    drawnList.appendChild(li);
+                });
+                drawnListContainer.scrollTop = drawnListContainer.scrollHeight;
+            }
+        }
+
+        // === 9. (오른쪽) 선착순 프로그램 핵심 함수 ===
+
+        // (A) 선착순 학생 버튼 생성 함수
+        // (이름, 등수)를 받아서 버튼 1개를 만듦
+        function createStudentButton(studentName, rank) {
+            const button = document.createElement('button');
+            button.dataset.name = studentName; // 버튼에 학생 이름 저장
+            button.className = "btn-common btn-clicker bg-blue-100 text-blue-800 rounded-lg p-2 h-20 flex flex-col items-center justify-center text-lg font-bold transition-all duration-200";
+            
+            // 이름 표시용 Span
+            const nameSpan = document.createElement('span');
+            nameSpan.className = "student-name";
+            nameSpan.textContent = studentName;
+
+            // 순서 표시용 Span
+            const orderSpan = document.createElement('span');
+            orderSpan.className = "order-number text-sm font-normal mt-1";
+            
+            // 만약 이미 등수가 있다면 (clickedStudents Map에 있다면)
+            if (rank) {
+                orderSpan.textContent = `${rank}번째`;
+                orderSpan.classList.add("font-bold", "text-xl"); // 번호 돋보이게
+                button.classList.add('clicked'); // 클릭된 스타일 적용
+                button.classList.remove('bg-blue-100', 'text-blue-800');
+            }
+            
+            button.appendChild(nameSpan);
+            button.appendChild(orderSpan);
+
+            // 각 버튼에 클릭 이벤트 추가
+            button.addEventListener('click', handleStudentClick);
+            return button;
+        }
+
+        // (B) 선착순 초기화 함수 (전체 학생 목록)
+        function initializeClicker() {
+            clickOrderCounter = 1;
+            clickedStudents.clear();
+            isSortedView = false; // 초기화 시 정렬 뷰 해제
+            clickerContainer.innerHTML = ''; // 기존 버튼 모두 삭제
+            sortClickerButton.textContent = "🌟 선착순 등수 정렬 🌟"; // 버튼 텍스트 초기화
+
+            // 학생 명단으로 버튼 생성
+            initialStudents.forEach(student => {
+                const button = createStudentButton(student, null);
+                clickerContainer.appendChild(button);
+            });
+        }
+
+        // (C) 선착순 학생 버튼 클릭 핸들러
+        function handleStudentClick(event) {
+            // (중요) 정렬된 뷰에서는 클릭 방지
+            if (isSortedView) return;
+
+            const button = event.currentTarget;
+            const studentName = button.dataset.name;
+
+            // (중요) 이미 클릭된 학생이면 아무것도 안 함
+            if (clickedStudents.has(studentName)) {
+                return;
+            }
+
+            // 처음 클릭한 경우
+            const currentRank = clickOrderCounter;
+            clickedStudents.set(studentName, currentRank);
+            
+            // 순서 표시용 Span을 찾아서 번호 넣기 (버튼 UI 즉시 업데이트)
+            const orderSpan = button.querySelector('.order-number');
+            orderSpan.textContent = `${currentRank}번째`;
+            orderSpan.classList.add("font-bold", "text-xl"); // 번호 돋보이게
+
+            // 카운터 증가
+            clickOrderCounter++;
+
+            // 버튼 스타일 변경 (클릭됨)
+            button.classList.add('clicked');
+            button.classList.remove('bg-blue-100', 'text-blue-800');
+        }
+
+        // (D) 선착순 정렬 버튼 클릭 핸들러
+        function toggleClickerSort() {
+            isSortedView = !isSortedView; // 뷰 상태 토글
+            clickerContainer.innerHTML = ''; // 컨테이너 비우기
+
+            if (isSortedView) {
+                // [정렬된 뷰]
+                sortClickerButton.textContent = "🎀 전체 학생 보기 🎀";
+                
+                // Map을 [이름, 등수] 배열로 변환 -> 등수(value) 기준으로 정렬
+                const sortedStudents = [...clickedStudents.entries()].sort((a, b) => {
+                    return a[1] - b[1]; // a[1]이 등수, b[1]이 등수
+                });
+
+                // 정렬된 학생들만 버튼 생성
+                sortedStudents.forEach(([name, rank]) => {
+                    const button = createStudentButton(name, rank);
+                    clickerContainer.appendChild(button);
+                });
+
+            } else {
+                // [전체 뷰]
+                sortClickerButton.textContent = "🌟 선착순 등수 정렬 🌟";
+                
+                // 전체 학생 목록을 다시 생성 (기록된 등수 유지)
+                initialStudents.forEach(student => {
+                    const rank = clickedStudents.get(student); // Map에서 등수 찾아오기
+                    const button = createStudentButton(student, rank); // rank가 없으면(null) 알아서 처리됨
+                    clickerContainer.appendChild(button);
+                });
+            }
+        }
+
+
+        // === 10. 이벤트 리스너 연결 ===
+        drawButton.addEventListener('click', drawStudent);         // 뽑기
+        resetButton.addEventListener('click', initializeLottery);  // 뽑기 초기화
+
+        sortClickerButton.addEventListener('click', toggleClickerSort); // 선착순 정렬
+        resetClickerButton.addEventListener('click', initializeClicker); // 선착순 초기화
+
+        // === 11. 페이지 로드 시 두 프로그램 모두 초기화 ===
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeLottery(); // 뽑기 프로그램 초기화
+            initializeClicker(); // 선착순 프로그램 초기화
+        });
+
+    </script>
+</body>
+</html>
